@@ -5,6 +5,7 @@ import type {
 
 export async function fetchProducts(
   params: ProductQueryParams,
+  signal?: AbortSignal,
 ): Promise<ProductResponse> {
   const { search, category, page, limit } = params;
 
@@ -21,7 +22,9 @@ export async function fetchProducts(
     searchParams.set("category", category);
   }
 
-  const response = await fetch(`/api/products?${searchParams.toString()}`);
+  const response = await fetch(`/api/products?${searchParams.toString()}`, {
+    signal,
+  });
 
   if (!response.ok) {
     throw new Error("Failed to fetch products");

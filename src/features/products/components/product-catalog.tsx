@@ -26,7 +26,7 @@ export function ProductCatalog() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
 
-  const debouncedSearch = useDebounce(search.trim(), 2000);
+  const debouncedSearch = useDebounce(search.trim(), 500);
 
   const isDebouncing = search.trim() !== debouncedSearch;
 
