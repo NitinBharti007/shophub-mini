@@ -1,36 +1,205 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ShopHub Mini
 
-## Getting Started
+A practical frontend system design revision project built with Next.js, TypeScript, React, Tailwind CSS, TanStack Query and Zustand.
 
-First, run the development server:
+The goal is to understand how a real application is designed, structured and implemented — not just to build an e-commerce UI. Each module documents the design decisions, concepts covered and how they are applied in code.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Project scenario
+
+| Item | Assumption / constraint |
+| --- | --- |
+| Development time | 2 days |
+| Team size | 3 developers (hypothetical) |
+| Catalog size | 5,000 products (design target; currently 5 mock products) |
+| Daily active users | 1,000 |
+| Requests per user per day | 20 |
+| Daily API requests | 20,000 |
+| Average RPS | ~0.23 |
+| Peak RPS | ~1.16 (5x average) |
+| Deployment | Single application |
+| Infrastructure budget | ₹0 |
+
+These are design assumptions, not measured production traffic.
+
+## Architecture
+
+**Modular Monolith** — one application and one deployment, with business modules that own their data models, logic and public interfaces.
+
+We chose this instead of Micro Frontends because the team is small, deployment is shared, and independent frontend builds would introduce unnecessary integration and operational complexity.
+
+```text
+src/
+├── app/               # Routing, layout and HTTP API endpoints
+├── features/
+│   └── products/      # Products domain and public interfaces
+└── shared/            # Reusable hooks, providers and utilities
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Rules:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Keep feature-specific business logic inside its owning module.
+- Keep generic, reusable utilities in Shared.
+- Import other modules through their public entry points.
+- Keep server-only logic separate from client-facing modules.
+- Avoid circular dependencies and unnecessary coupling.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Module roadmap
 
-## Learn More
+- [x] Products — catalog, search, filtering, pagination and optimization
+- [ ] Cart — client state, persistence and cart business rules
+- [ ] Checkout — validation and simulated order placement
+- [ ] Orders — order history
 
-To learn more about Next.js, take a look at the following resources:
+## Module 01 — Products
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### What we built
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Browse products in a responsive product grid.
+- Search products by name (case-insensitive).
+- Filter products by category.
+- Paginate results on the server.
+- Display product images, prices and stock availability.
+- Handle loading, error, retry, empty and success states.
+- Reduce unnecessary requests using search debouncing and caching.
+- Support cancellation of inactive in-flight queries.
 
-## Deploy on Vercel
+### Module structure
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```text
+src/features/products/
+├── api/
+│   └── fetch-products.ts
+├── components/
+│   ├── product-catalog.tsx
+│   ├── product-grid.tsx
+│   └── product-card.tsx
+├── hooks/
+│   └── use-products.ts
+├── model/
+│   └── product.types.ts
+├── server/
+│   ├── mock-products.ts
+│   ├── product-repository.ts
+│   └── index.ts
+└── index.ts
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The tree shows the active catalog implementation. Earlier standalone search, filter, pagination and URL-parameter components/hooks also exist in the repository.
+
+### How data flows
+
+```mermaid
+flowchart TD
+    A[ProductCatalog: search and category] --> B[Debounced search]
+    B --> C[ProductResults: pagination]
+    C --> D[useProducts: TanStack Query]
+    D -->|Cache miss or refetch| E[fetchProducts]
+    E --> F[GET /api/products]
+    F --> G[getProducts repository]
+    G --> H[Mock product data]
+    H --> G
+    G --> F
+    F --> E
+    E --> D
+    D -->|Data and query states| I[ProductGrid and ProductCard]
+```
+
+### Topics covered and practical implementation
+
+| Concept | How we applied it | Why it matters |
+| --- | --- | --- |
+| Functional and non-functional requirements | Defined catalog features, latency, responsive UI and reliability goals | Clarifies scope and quality expectations |
+| Capacity estimation | Estimated request volume, average and peak RPS, storage and transfer | Guides architecture choices |
+| Modular Monolith | Feature-based folders and one deployment | Reduces operational complexity |
+| Module ownership and encapsulation | Products owns its types and repository; shared utilities remain generic | Improves maintainability |
+| Public interfaces | `products/index.ts` and `products/server/index.ts` | Separates public exports from internal implementation |
+| TypeScript data contracts | `Product`, `ProductQueryParams`, `ProductResponse` | Consistent request and response shapes |
+| Repository pattern | `getProducts()` filters and paginates the mock data | Separates data access from HTTP handling |
+| REST API and validation | `GET /api/products` validates page and limit | Rejects invalid requests |
+| Server-side search and pagination | `filter()`, `includes()`, `slice()` | Reduces response size and rendering |
+| Async programming | `fetchProducts()` uses async/await, Promise and URLSearchParams | Keeps API logic outside the UI |
+| Server state management | `useProducts()` uses TanStack Query | Handles caching, fetching and errors |
+| Query keys | `["products", params]` | Separates cached results by search, category and page |
+| Debouncing | Generic `useDebounce()` with a 500 ms delay | Reduces requests during continuous typing |
+| Request cancellation | TanStack Query passes an AbortSignal into fetch | Can stop unnecessary pending client requests |
+| React state and composition | Catalog, results, grid and card components | Separates responsibilities |
+| Pagination reset | ProductResults key changes when search or category changes | Resets the local page to 1 |
+| UI states | Loading, error with retry, empty, success and background updates | Improves reliability and user feedback |
+| Image optimization | Five 600 × 600 compressed JPEGs and Next.js Image | Reduces asset transfer and improves layout stability |
+| Accessibility | Semantic markup, labels, status messages and focus styles | Supports keyboard and assistive technology users |
+| Money representation | Prices stored as integer paise and formatted using Intl.NumberFormat | Avoids unnecessary decimal currency arithmetic |
+
+### API contract
+
+```http
+GET /api/products?search=keyboard&category=electronics&page=1&limit=20
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| search | Empty | Optional product name search |
+| category | Empty | Optional category filter |
+| page | 1 | Positive integer |
+| limit | 20 | Integer between 1 and 100 |
+
+Response fields: `products`, `total`, `page`, `limit`, `totalPages`.
+
+Invalid page or limit returns HTTP 400.
+
+### Search optimization
+
+1. The input updates immediately as the user types.
+2. A 500 ms debounce waits until typing pauses before updating the search query.
+3. A new search or category resets pagination through the ProductResults component key.
+4. TanStack Query checks the cache for the matching query key.
+5. Requests are made when data needs fetching; an inactive pending query can be aborted through its signal.
+
+| Query setting | Value |
+| --- | --- |
+| staleTime | 60 seconds |
+| gcTime | 5 minutes for inactive queries |
+| retry | 1 |
+| refetchOnWindowFocus | false |
+
+Debouncing reduces requests before they start; caching reuses fetched data; cancellation can abort pending requests. A slow typist can still trigger multiple searches.
+
+### Architecture and implementation revision
+
+- Local UI state: search, category and pagination.
+- Server state: product API responses managed by TanStack Query.
+- Data source: in-memory mock array, not a production database.
+- Search and filter run before pagination.
+- Prices and stock are server-owned data; currency is formatted at the UI boundary.
+- The repository can later switch to a database without requiring ProductCard changes if the public data contract remains compatible.
+
+### Current limitations
+
+- 5 mock products rather than a real 5,000-product database.
+- Search uses linear array filtering, not a database index.
+- Performance targets have not been verified by load testing.
+- API response types are compile-time contracts, not runtime schema validation.
+- Module boundaries are conventions rather than enforced import rules.
+- Automated tests, authentication, persistence of orders and real payments are outside the current completed scope.
+
+## Getting started
+
+```bash
+pnpm install
+pnpm dev
+```
+
+Open http://localhost:3000/products.
+
+Run the available project checks:
+
+```bash
+pnpm lint
+pnpm exec tsc --noEmit
+pnpm build
+```
+
+## Learning workflow
+
+For each module: define requirements → design data and boundaries → implement one step at a time → review code → test behavior → revise the concepts → document the result.
+
+Next: Cart module.
