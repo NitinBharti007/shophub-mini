@@ -1,9 +1,12 @@
 "use client";
 
+import { ShoppingCart } from "lucide-react";
+
 import { useCartHydrated } from "../hooks/use-cart-hydrated";
 import { useCartStore } from "../model/cart.store";
 
 import type { AddCartItem } from "../model/cart.types";
+import { Button } from "@/shared/components/ui/button";
 
 interface AddToCartButtonProps {
   product: AddCartItem;
@@ -26,20 +29,34 @@ export function AddToCartButton({ product }: AddToCartButtonProps) {
 
   const isDisabled = !isHydrated || isOutOfStock || isStockLimitReached;
 
+  const label = !isHydrated
+    ? "Loading cart..."
+    : isOutOfStock
+      ? "Out of stock"
+      : isStockLimitReached
+        ? "Stock limit reached"
+        : quantity > 0
+          ? "Add another"
+          : "Add to cart";
+
   return (
-    <button
-      type="button"
+    <Button
+      variant="primary"
+      size="md"
       disabled={isDisabled}
+      aria-label={`${label}: ${product.name}`}
       onClick={() => addItem(product)}
-      className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full"
     >
-      {!isHydrated
-        ? "Loading cart..."
-        : isOutOfStock
-          ? "Out of stock"
-          : isStockLimitReached
-            ? "Stock limit reached"
-            : "Add to cart"}
-    </button>
+      <ShoppingCart size={17} strokeWidth={1.8} aria-hidden="true" />
+
+      {label}
+
+      {isHydrated && quantity > 0 && !isDisabled && (
+        <span className="rounded-md bg-primary-foreground/20 px-1.5 py-0.5 text-xs">
+          {quantity}
+        </span>
+      )}
+    </Button>
   );
 }
