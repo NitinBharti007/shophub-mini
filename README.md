@@ -31,7 +31,8 @@ We chose this instead of Micro Frontends because the team is small, deployment i
 src/
 ├── app/               # Routing, layout and HTTP API endpoints
 ├── features/
-│   └── products/      # Products domain and public interfaces
+│   ├── products/      # Products domain and public interfaces
+│   └── cart/          # Guest cart domain and public interface
 └── shared/            # Reusable hooks, providers and utilities
 ```
 
@@ -46,7 +47,7 @@ Rules:
 ## Module roadmap
 
 - [x] Products — catalog, search, filtering, pagination and optimization
-- [ ] Cart — client state, persistence and cart business rules
+- [x] Cart — client state, persistence and cart business rules
 - [ ] Checkout — validation and simulated order placement
 - [ ] Orders — order history
 
@@ -181,6 +182,114 @@ Debouncing reduces requests before they start; caching reuses fetched data; canc
 - Module boundaries are conventions rather than enforced import rules.
 - Automated tests, authentication, persistence of orders and real payments are outside the current completed scope.
 
+## Module 02 — Cart
+
+### What we built
+
+- Add products to a guest cart from the Products module.
+- Increase quantity when an existing product is added again.
+- Prevent adding unavailable products or exceeding the last known stock.
+- Increase, decrease, remove and clear cart items.
+- Show a synchronized cart count in the application header.
+- Calculate item subtotals and the cart subtotal in integer paise.
+- Restore saved cart items after a page refresh using LocalStorage.
+- Render hydration-aware loading, empty and populated cart states.
+- Display a responsive cart list and order summary on `/cart`.
+
+### Module structure
+
+```text
+src/features/cart/
+├── components/
+│   ├── add-to-cart-button.tsx
+│   ├── cart-count.tsx
+│   ├── cart-hydration.tsx
+│   ├── cart-item.tsx
+│   ├── cart-summary.tsx
+│   └── cart-view.tsx
+├── hooks/
+│   └── use-cart-hydrated.ts
+├── model/
+│   ├── cart.types.ts
+│   ├── cart.store.ts
+│   └── cart.selectors.ts
+└── index.ts
+```
+
+The App layer owns `src/app/cart/page.tsx` and connects the header to the Cart module through its public interface.
+
+### How data flows
+
+```mermaid
+flowchart TD
+    A[Products: ProductCard] --> B[Cart public interface]
+    B --> C[AddToCartButton]
+    C --> D[Zustand cart actions]
+    E[CartItemRow controls] --> D
+    D --> F[Cart items: single source of truth]
+    F --> G[Selectors: count and subtotal]
+    G --> H[Header CartCount]
+    G --> I[CartSummary]
+    F --> J[CartView and CartItemRow]
+    F --> K[Persist middleware]
+    K --> L[LocalStorage]
+    M[RootLayout: CartHydration] --> N[Rehydrate saved items]
+    L --> N
+    N --> F
+```
+
+### Topics covered and practical implementation
+
+| Concept | How we applied it | Why it matters |
+| --- | --- | --- |
+| Requirements and business rules | Defined adding, removing, stock limits, quantity changes and persistence | Keeps cart behavior predictable |
+| Local vs global vs server state | Local UI state uses React, guest cart uses Zustand, products API uses TanStack Query | Selects the appropriate state owner and tool |
+| Single Source of Truth | One Zustand store owns the guest cart items | Keeps header, cart rows and summary consistent |
+| TypeScript data modeling | `CartItem`, `CartState`, `CartActions`, `CartStore` | Separates stored data from operations |
+| Utility and intersection types | `Omit<CartItem, "quantity">` and `CartState & CartActions` | Creates reusable, strongly typed contracts |
+| Zustand actions | `addItem()`, `removeItem()`, `increaseQuantity()`, `decreaseQuantity()`, `clearCart()` | Centralizes cart business logic |
+| Immutable updates | Array spread, object spread, `find()`, `map()`, `filter()` | Avoids direct mutation of existing state |
+| Derived state | `selectCartItemCount()` and `selectCartTotal()` use `reduce()` | Avoids maintaining duplicate calculated values |
+| Selective subscriptions | Components select only their required state or actions | Reduces unnecessary store-driven renders |
+| Persistence | Zustand `persist` middleware saves only items under `shophub-cart` | Preserves guest cart data across refreshes |
+| Hydration and rehydration | `skipHydration`, `CartHydration` and `rehydrate()` | Aligns the initial server and client state |
+| External store subscriptions | `useCartHydrated()` uses `useSyncExternalStore` with hydration lifecycle callbacks | Prevents cart controls from running before normal restoration completes |
+| Cross-module communication | ProductCard passes an `AddCartItem` object to Cart's exported button | Maintains module ownership without importing Cart internals |
+| Component composition | CartView composes CartItemRow and CartSummary | Keeps UI responsibilities separate |
+| Conditional rendering | Loading, empty and populated cart states | Avoids misleading empty states while restoring |
+| Accessibility and responsiveness | Button labels, live regions, disabled controls and responsive layout | Improves usability across devices |
+| Money representation | Store prices and calculate subtotals in integer paise; format at display time | Keeps pricing calculations consistent |
+
+### Cart business rules
+
+| Action | Behavior |
+| --- | --- |
+| Add a new available product | Insert a new item with quantity 1 |
+| Add an existing product | Increment quantity within the supplied stock limit |
+| Add an out-of-stock product | Leave the cart unchanged |
+| Increase quantity | Respect the cart item's last known stock |
+| Decrease quantity | Keep quantity at a minimum of 1 |
+| Remove item | Remove only the matching product ID |
+| Clear cart | Reset the items array |
+
+### Architecture and implementation revision
+
+- Cart owns its data and actions; Products exposes product information and invokes Cart's public UI component.
+- The header and cart page subscribe to the same store instead of maintaining independent cart copies.
+- Product prices and inventory in the browser are snapshots, not authoritative transaction data.
+- The cart does not reserve inventory or require a server request for each quantity change in this MVP.
+- Cart subtotal and total quantity are derived from items rather than separately persisted.
+- The checkout boundary must revalidate prices, quantity and availability against server-owned data.
+
+### Current limitations
+
+- Guest cart is tied to the browser and origin; there is no account or cross-device synchronization.
+- Persisted data does not have runtime schema validation or explicit corrupted-storage recovery. Failed hydration may leave controls in their loading state.
+- Saved product price and stock may become stale. Checkout must not trust them.
+- Delivery charges, tax, discounts and real payments are outside this module.
+- Proceed to checkout is intentionally disabled until the Checkout module is implemented.
+- Code has been statically reviewed; automated CI results and independent runtime verification are not available for this commit.
+
 ## Getting started
 
 ```bash
@@ -202,4 +311,4 @@ pnpm build
 
 For each module: define requirements → design data and boundaries → implement one step at a time → review code → test behavior → revise the concepts → document the result.
 
-Next: Cart module.
+Next: Checkout module.
