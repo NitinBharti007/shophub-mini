@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { Product } from "../model/product.types";
 import { formatCurrency } from "@/shared/utils/format-currency";
+import { AddToCartButton } from "@/features/cart";
 
 interface ProductCardProps {
   product: Product;
@@ -41,6 +42,15 @@ export function ProductCard({ product }: ProductCardProps) {
           {isInStock ? "In stock" : "Out of stock"}
         </span>
       </div>
+      <AddToCartButton
+        product={{
+          productId: product.id,
+          name: product.name,
+          price: product.price,
+          imageUrl: product.imageUrl,
+          stock: product.stock,
+        }}
+      />
     </article>
   );
 }

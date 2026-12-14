@@ -5,6 +5,7 @@ import Link from "next/link";
 import { QueryProvider } from "@/shared/providers/query-provider";
 
 import "./globals.css";
+import { CartCount, CartHydration } from "@/features/cart";
 
 export const metadata: Metadata = {
   title: {
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
     <html lang="en">
       <body>
         <QueryProvider>
+          <CartHydration />
           <div className="flex min-h-dvh flex-col">
             <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
               <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
@@ -38,10 +40,10 @@ export default function RootLayout({ children }: RootLayoutProps) {
                   className="flex items-center gap-6"
                 >
                   <Link
-                    href="/products"
-                    className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    href="/cart"
+                    className="transition-colors hover:text-primary"
                   >
-                    Products
+                    <CartCount />
                   </Link>
                 </nav>
               </div>
