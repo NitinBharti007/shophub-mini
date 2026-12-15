@@ -8,6 +8,7 @@ import { selectCartItemCount, selectCartTotal } from "../model/cart.selectors";
 
 import { useCartStore } from "../model/cart.store";
 import { Button } from "@/shared/components/ui/button";
+import Link from "next/link";
 
 export function CartSummary() {
   const totalQuantity = useCartStore(selectCartItemCount);
@@ -48,18 +49,13 @@ export function CartSummary() {
 
       {/* Checkout action */}
       <div className="space-y-2">
-        <button
-          type="button"
-          disabled
-          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        <Link
+          href="/checkout"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           Proceed to checkout
           <ArrowRight size={18} aria-hidden="true" />
-        </button>
-
-        <p className="text-center text-xs text-muted-foreground">
-          Checkout is coming in the next module.
-        </p>
+        </Link>
       </div>
 
       {/* Clear cart action */}
