@@ -1,4 +1,5 @@
 import type {
+  Product,
   ProductQueryParams,
   ProductResponse,
 } from "../model/product.types";
@@ -37,4 +38,10 @@ export function getProducts(params: ProductQueryParams): ProductResponse {
     total,
     totalPages,
   };
+}
+
+export function getProductsByIds(productIds: string[]): Product[] {
+  const ids = new Set(productIds);
+
+  return mockProducts.filter((product) => ids.has(product.id));
 }

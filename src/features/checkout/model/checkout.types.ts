@@ -20,3 +20,19 @@ export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
 export type CheckoutRequest = z.infer<typeof checkoutSchema>;
 
 export type CheckoutFormValues = z.infer<typeof checkoutFormSchema>;
+
+export interface ValidatedCheckoutItem {
+  productId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface ValidatedCheckout {
+  request: CheckoutRequest;
+  items: ValidatedCheckoutItem[];
+  subtotal: number;
+  shippingFee: number;
+  total: number;
+}
