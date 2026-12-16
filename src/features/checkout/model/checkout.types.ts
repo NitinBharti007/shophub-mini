@@ -36,3 +36,5 @@ export interface ValidatedCheckout {
   shippingFee: number;
   total: number;
 }
+
+export type CheckoutQuote = Omit<ValidatedCheckout, "request">;
