@@ -1,25 +1,36 @@
 "use client";
 
 import { useForm } from "react-hook-form";
+import { useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { useRemovePurchasedItems } from "@/features/cart";
+import { rememberOrder, type OrderReceipt } from "@/features/orders";
 import { formatCurrency } from "@/shared/utils/format-currency";
 
-import { useCheckout } from "../hooks/use-checkout";
+import { usePlaceOrder } from "../hooks/use-place-order";
 import { checkoutFormSchema } from "../model/checkout.schema";
 
 import type {
   CheckoutFormValues,
   CheckoutItem,
-  CheckoutRequest,
+  PlaceOrderRequest,
 } from "../model/checkout.types";
 
 interface CheckoutFormProps {
   items: CheckoutItem[];
+  estimatedTotal: number;
 }
 
-export function CheckoutForm({ items }: CheckoutFormProps) {
-  const checkout = useCheckout();
+export function CheckoutForm({ items, estimatedTotal }: CheckoutFormProps) {
+  const order = usePlaceOrder();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const removePurchasedItems = useRemovePurchasedItems();
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
+  const inFlight = useRef(false);
 
   const {
     register,
@@ -50,22 +61,42 @@ export function CheckoutForm({ items }: CheckoutFormProps) {
     },
   });
 
-  const isPending = isSubmitting || checkout.isPending;
+  const isPending = isSubmitting || order.isPending || order.isSuccess;
 
   async function onSubmit(data: CheckoutFormValues) {
-    const payload: CheckoutRequest = {
+    if (inFlight.current) return;
+    inFlight.current = true;
+
+    const payload: PlaceOrderRequest = {
       ...data,
       items,
+      expectedTotal: estimatedTotal,
     };
 
+    let receipt: OrderReceipt;
     try {
-      await checkout.mutateAsync(payload);
+      const signature = JSON.stringify(payload);
+      if (attempt.current?.signature !== signature) {
+        attempt.current = { signature, key: crypto.randomUUID() };
+      }
+      receipt = await order.mutateAsync({ payload, key: attempt.current.key });
     } catch (error) {
+      inFlight.current = false;
       setError("root.server", {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Something went wrong. Please try again.",
+        message: error instanceof Error ? error.message : "Something went wrong. Please try again.",
+      });
+      return;
+    }
+
+    // Order is confirmed. Never treat a later UI failure as an order failure.
+    try {
+      rememberOrder(receipt);
+      removePurchasedItems(receipt.items);
+      void queryClient.invalidateQueries({ queryKey: ["products"] });
+      router.replace("/orders");
+    } catch {
+      setError("root.server", {
+        message: "Your demo order is confirmed, but the browser could not update. Do not place it again.",
       });
     }
   }
@@ -80,7 +111,7 @@ export function CheckoutForm({ items }: CheckoutFormProps) {
   return (
     <form
       noValidate
-      onSubmit={handleSubmit(onSubmit, () => checkout.reset())}
+      onSubmit={handleSubmit(onSubmit)}
       className="space-y-6"
     >
       {/* Contact Information */}
@@ -344,59 +375,27 @@ export function CheckoutForm({ items }: CheckoutFormProps) {
         aria-busy={isPending}
         className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isPending && (
+        {isPending && !order.isSuccess && (
           <span
             className="size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
             aria-hidden="true"
           />
         )}
 
-        {isPending ? "Validating checkout..." : "Validate checkout"}
+        {order.isSuccess ? "Order confirmed" : isPending ? "Placing demo order..." : `Place demo order · ${formatCurrency(estimatedTotal)}`}
       </button>
 
-      {/* Successful Server Validation */}
-
-      {checkout.isSuccess && checkout.data && (
-        <div
-          role="status"
-          className="space-y-4 rounded-lg border border-green-200 bg-green-50 p-4 text-green-800"
-        >
-          <div>
-            <h3 className="font-semibold">Checkout verified successfully</h3>
-
-            <p className="mt-1 text-sm">
-              Product prices and stock have been verified.
-            </p>
-          </div>
-
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span>Subtotal</span>
-
-              <span>{formatCurrency(checkout.data.subtotal)}</span>
-            </div>
-
-            <div className="flex justify-between">
-              <span>Shipping</span>
-
-              <span>{formatCurrency(checkout.data.shippingFee)}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between border-t border-green-200 pt-3">
-            <span className="font-semibold">Validated total</span>
-
-            <span className="text-xl font-bold">
-              {formatCurrency(checkout.data.total)}
-            </span>
-          </div>
-
-          <p className="text-xs leading-relaxed">
-            This is your last validated quote. Validate again after making
-            changes. No order has been placed yet.
-          </p>
+      {order.isSuccess && order.data && (
+        <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+          <p className="font-semibold">Demo order confirmed!</p>
+          <p>Order #{order.data.id.slice(0, 8).toUpperCase()}</p>
+          <p>Total: {formatCurrency(order.data.total)}</p>
         </div>
       )}
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Demo checkout only. No actual payment or delivery will take place.
+      </p>
     </form>
   );
 }

@@ -92,6 +92,7 @@ export function CheckoutView() {
 
         <div className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
           <CheckoutForm
+            estimatedTotal={subtotal}
             items={items.map((item) => ({
               productId: item.productId,
               quantity: item.quantity,

@@ -38,3 +38,7 @@ export interface ValidatedCheckout {
 }
 
 export type CheckoutQuote = Omit<ValidatedCheckout, "request">;
+
+export type PlaceOrderRequest = CheckoutRequest & {
+  expectedTotal: number;
+};
