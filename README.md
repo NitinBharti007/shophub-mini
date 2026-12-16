@@ -10,7 +10,7 @@ The goal is to understand how a real application is designed, structured and imp
 | --- | --- |
 | Development time | 2 days |
 | Team size | 3 developers (hypothetical) |
-| Catalog size | 5,000 products (design target; currently 5 mock products) |
+| Catalog size | 5,000 products (design target; currently 15 mock products) |
 | Daily active users | 1,000 |
 | Requests per user per day | 20 |
 | Daily API requests | 20,000 |
@@ -32,7 +32,9 @@ src/
 ├── app/               # Routing, layout and HTTP API endpoints
 ├── features/
 │   ├── products/      # Products domain and public interfaces
-│   └── cart/          # Guest cart domain and public interface
+│   ├── cart/          # Guest cart domain and public interface
+│   ├── checkout/      # Checkout form, validation and orchestration
+│   └── orders/        # Order snapshots and receipt history
 └── shared/            # Reusable hooks, providers and utilities
 ```
 
@@ -48,8 +50,8 @@ Rules:
 
 - [x] Products — catalog, search, filtering, pagination and optimization
 - [x] Cart — client state, persistence and cart business rules
-- [ ] Checkout — validation and simulated order placement
-- [ ] Orders — order history
+- [x] Checkout — validation and simulated order placement
+- [x] Orders — demo receipt history
 
 ## Module 01 — Products
 
@@ -175,12 +177,12 @@ Debouncing reduces requests before they start; caching reuses fetched data; canc
 
 ### Current limitations
 
-- 5 mock products rather than a real 5,000-product database.
+- 15 mock products rather than a real 5,000-product database.
 - Search uses linear array filtering, not a database index.
 - Performance targets have not been verified by load testing.
 - API response types are compile-time contracts, not runtime schema validation.
 - Module boundaries are conventions rather than enforced import rules.
-- Automated tests, authentication, persistence of orders and real payments are outside the current completed scope.
+- Full automated application testing, authentication, durable server-side order persistence and real payments remain outside the completed demo scope.
 
 ## Module 02 — Cart
 
@@ -287,8 +289,68 @@ flowchart TD
 - Persisted data does not have runtime schema validation or explicit corrupted-storage recovery. Failed hydration may leave controls in their loading state.
 - Saved product price and stock may become stale. Checkout must not trust them.
 - Delivery charges, tax, discounts and real payments are outside this module.
-- Proceed to checkout is intentionally disabled until the Checkout module is implemented.
+- Proceed to checkout links to `/checkout`; purchased quantities are removed after confirmed order placement.
 - Code has been statically reviewed; automated CI results and independent runtime verification are not available for this commit.
+
+## Module 03 — Checkout
+
+### What we built
+
+- Guest checkout with contact details, shipping address, and simulated payment or COD.
+- React Hook Form and Zod for input validation; inferred TypeScript contracts.
+- Hydration-aware cart summary, derived pricing and empty state.
+- Server-owned price and stock validation with `POST /api/checkout` for quotes.
+- TanStack Query mutation and server error handling for order submission through `POST /api/orders`.
+- Reject a changed total rather than silently charging a different amount.
+- Reuse an idempotency key for an identical retry within the mounted checkout form.
+
+| Concept | Practical implementation |
+| --- | --- |
+| Runtime validation | Compose Zod schemas and infer TypeScript types |
+| UI, API and service boundaries | Form → mutation → route → checkout service |
+| Trust boundary | Send IDs and quantities; recompute server prices and stock |
+| HTTP contracts | 200 for validation/replay, 201 for creation, 400/409/500 for failures |
+| Error handling | Field errors, pending submission state, server errors and retry |
+
+## Module 04 — Orders
+
+### What we built
+
+- Confirm demo orders, generate UUIDs and snapshot product prices and quantities.
+- Store order attempts in a single-process in-memory repository.
+- Validate the entire stock batch before deduction; compensate for ordinary save failures.
+- Return a receipt without contact or address details.
+- Remove purchased cart quantities after successful confirmation and invalidate the Products query.
+- Display recent receipts on `/orders`, stored only in the current browser (up to 100).
+
+```mermaid
+flowchart TD
+    A[Checkout form] --> B[usePlaceOrder mutation]
+    B --> C[POST /api/orders]
+    C --> D[Checkout service]
+    D --> E[Products repository: validate and deduct stock]
+    D --> F[Orders service and repository]
+    F --> G[Order receipt]
+    G --> H[Browser receipt history]
+    G --> I[Remove purchased quantities]
+    G --> J[Invalidate Products query]
+    H --> K[My Orders]
+```
+
+| Concept | Practical implementation |
+| --- | --- |
+| Order snapshot | Save item names, unit price, quantity and totals at purchase time |
+| Repository and service layers | Separate storage operations from business coordination |
+| Idempotency | Identical successful attempt returns the same order ID |
+| Data minimization | Receipt has no customer PII |
+| Persistence and hydration | Browser-local receipt history; server snapshot until hydration |
+| Inventory and consistency | Batch validation, synchronous demo deduction and rollback on ordinary save failure |
+
+### Demo limitations
+
+This is a learning application, not a live store. No actual payments, delivery, authentication, durable database or cross-device history are implemented. In-memory stock, orders and idempotency reset on process restart and are not shared by deployment instances. Browser receipts are historical snapshots, not authoritative server records. Retries after refresh or a new key are not guaranteed idempotent. A production flow requires database transactions, durable scoped idempotency, authenticated or capability-scoped history and payment integration. Use only fictional customer details.
+
+See [SHOPHUB_ORDERS_SETUP.md](SHOPHUB_ORDERS_SETUP.md) for the final test checklist.
 
 ## Getting started
 
@@ -311,4 +373,4 @@ pnpm build
 
 For each module: define requirements → design data and boundaries → implement one step at a time → review code → test behavior → revise the concepts → document the result.
 
-Next: Checkout module.
+Next: return to the system design curriculum after local end-to-end validation.

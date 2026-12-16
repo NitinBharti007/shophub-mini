@@ -1,1 +1,1 @@
-export { getProducts, getProductsByIds } from "./product-repository";
+export { getProducts, getProductsByIds, deductProductStock, restoreProductStock } from "./product-repository";

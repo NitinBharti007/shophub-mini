@@ -1,8 +1,8 @@
 # ShopHub Mini — Orders completion
 
 ## Install
-1. Commit/back up current local changes. This overlay is based on the GitHub Checkout/Cart/Products implementation inspected before packaging.
-2. Extract this archive into the project root, merging src and overwriting only the listed files. Existing checkout schema, quote endpoint, quote API function and useCheckout hook remain unchanged; the form now uses the separate order placement endpoint.
+1. Pull the branch or merged commit into your local clone.
+2. Existing checkout schema, quote endpoint, quote API function and useCheckout hook remain unchanged; the form now uses the separate order placement endpoint.
 3. Run pnpm exec tsc --noEmit, pnpm build and pnpm dev.
 4. Use synthetic customer information only. Select COD or simulated payment and press Place demo order. Verify HTTP 201 and My Orders.
 5. Use the testing checklist below; then commit and push.
