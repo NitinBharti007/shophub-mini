@@ -350,7 +350,6 @@ flowchart TD
 
 This is a learning application, not a live store. No actual payments, delivery, authentication, durable database or cross-device history are implemented. In-memory stock, orders and idempotency reset on process restart and are not shared by deployment instances. Browser receipts are historical snapshots, not authoritative server records. Retries after refresh or a new key are not guaranteed idempotent. A production flow requires database transactions, durable scoped idempotency, authenticated or capability-scoped history and payment integration. Use only fictional customer details.
 
-See [SHOPHUB_ORDERS_SETUP.md](SHOPHUB_ORDERS_SETUP.md) for the final test checklist.
 
 ## Getting started
 

@@ -1,203 +1,249 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ReceiptText, Search, ShoppingBag } from "lucide-react";
 
-import { formatCurrency } from "@/shared/utils/format-currency";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Search,
+  ShoppingBag,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+
+import { Button } from "@/shared/components/ui/button";
+import { Input } from "@/shared/components/ui/input";
 
 import { useOrderHistory } from "../hooks/use-order-history";
 import type { OrderPaymentMethod } from "../model/order.types";
 import { OrderCard } from "./order-card";
 
-type PaymentFilter = "all" | OrderPaymentMethod;
-
-const browseClasses = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90";
-
-function OrderHistorySkeleton() {
-  return (
-    <div role="status" aria-label="Loading your orders" className="space-y-5">
-      <div aria-hidden="true" className="grid gap-3 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} className="space-y-3 rounded-xl border bg-card p-5 motion-safe:animate-pulse">
-            <div className="h-3 w-24 rounded bg-muted" />
-            <div className="h-7 w-28 rounded bg-muted" />
-          </div>
-        ))}
-      </div>
-      {Array.from({ length: 2 }, (_, index) => (
-        <div key={index} aria-hidden="true" className="space-y-4 rounded-xl border bg-card p-5 motion-safe:animate-pulse">
-          <div className="h-5 w-40 rounded bg-muted" />
-          <div className="flex items-center gap-3 border-t pt-4">
-            <div className="size-12 shrink-0 rounded-lg bg-muted" />
-            <div className="flex-1 space-y-2">
-              <div className="h-4 w-3/4 rounded bg-muted" />
-              <div className="h-3 w-1/2 rounded bg-muted" />
-            </div>
-          </div>
-          <div className="h-10 rounded-lg bg-muted" />
-        </div>
-      ))}
-    </div>
-  );
-}
+type PaymentFilter = "" | OrderPaymentMethod;
 
 export function OrderHistory() {
   const { isHydrated, orders } = useOrderHistory();
+
   const [search, setSearch] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("all");
+  const [payment, setPayment] = useState<PaymentFilter>("");
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const searchTerm = search.trim().toLowerCase().replace(/^#/, "");
+
   const visibleOrders = orders.filter((order) => {
-    const matchesPayment = paymentFilter === "all" || order.paymentMethod === paymentFilter;
+    const matchesPayment = !payment || order.paymentMethod === payment;
     const matchesSearch =
       !searchTerm ||
       order.id.toLowerCase().includes(searchTerm) ||
       order.items.some((item) => item.name.toLowerCase().includes(searchTerm));
+
     return matchesPayment && matchesSearch;
   });
 
-  const itemCount = orders.reduce(
-    (sum, order) => sum + order.items.reduce((count, item) => count + item.quantity, 0),
-    0,
-  );
-  const orderValue = orders.reduce((sum, order) => sum + order.total, 0);
+  const hasActiveFilters = Boolean(search || payment);
 
-  function clearFilters() {
+  function resetFilters() {
     setSearch("");
-    setPaymentFilter("all");
+    setPayment("");
+  }
+
+  function clearSearch() {
+    setSearch("");
+    searchRef.current?.focus();
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <div className="mb-3 flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
-            <ReceiptText size={25} strokeWidth={1.8} aria-hidden="true" />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">My orders</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Find past purchases and view your order receipts.
-          </p>
-        </div>
-        {isHydrated && orders.length > 0 && (
-          <Link href="/products" className={browseClasses}>
-            Continue shopping
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        )}
-      </header>
+    <section className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          My Orders
+        </h1>
+
+        <p className="text-sm text-muted-foreground">
+          View your past orders and payment details.
+        </p>
+      </div>
 
       {!isHydrated ? (
-        <OrderHistorySkeleton />
+        <div role="status" aria-label="Loading orders" className="space-y-3">
+          {Array.from({ length: 2 }, (_, index) => (
+            <div
+              key={index}
+              aria-hidden="true"
+              className="space-y-4 rounded-xl border bg-card p-4 motion-safe:animate-pulse sm:p-5"
+            >
+              <div className="h-5 w-40 rounded bg-muted" />
+              <div className="h-4 w-1/2 rounded bg-muted" />
+              <div className="border-t pt-4">
+                <div className="h-5 w-3/4 rounded bg-muted" />
+              </div>
+              <div className="h-5 w-28 rounded bg-muted" />
+            </div>
+          ))}
+        </div>
       ) : orders.length === 0 ? (
-        <section className="flex flex-col items-center gap-5 rounded-xl border bg-card px-5 py-16 text-center shadow-sm sm:py-24">
-          <div className="flex size-20 items-center justify-center rounded-full bg-accent text-primary">
+        <div className="flex flex-col items-center gap-5 rounded-xl border bg-card px-5 py-16 text-center sm:py-24">
+          <div className="flex size-20 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <ShoppingBag size={36} strokeWidth={1.5} aria-hidden="true" />
           </div>
+
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold tracking-tight">Your order history is empty</h2>
-            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Once you place a demo order, you can find its receipt and payment details here.
+            <h2 className="text-xl font-semibold tracking-tight">
+              No orders yet
+            </h2>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              Your orders will appear here after you complete checkout.
             </p>
           </div>
-          <Link href="/products" className={browseClasses}>
+
+          <Link
+            href="/products"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
             Browse products
-            <ArrowRight size={16} aria-hidden="true" />
+            <ArrowRight size={17} aria-hidden="true" />
           </Link>
-        </section>
+        </div>
       ) : (
         <>
-          <dl className="grid gap-3 sm:grid-cols-3 sm:gap-4">
-            <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-              <dt className="text-sm font-medium text-muted-foreground">Total orders</dt>
-              <dd className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{orders.length}</dd>
-            </div>
-            <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-              <dt className="text-sm font-medium text-muted-foreground">Items ordered</dt>
-              <dd className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{itemCount}</dd>
-            </div>
-            <div className="rounded-xl border border-primary/20 bg-accent p-4 shadow-sm sm:p-5">
-              <dt className="text-sm font-medium text-accent-foreground">Total order value</dt>
-              <dd className="mt-2 break-words text-2xl font-bold tracking-tight text-primary tabular-nums">
-                {formatCurrency(orderValue)}
-              </dd>
-            </div>
-          </dl>
+          <div className="space-y-3">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_240px]">
+              <div className="min-w-0 space-y-2">
+                <div className="flex min-h-12 items-center gap-3 rounded-lg border bg-card px-3 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10">
+                  <Search
+                    size={19}
+                    strokeWidth={1.8}
+                    className="shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
 
-          <section aria-label="Order history" className="space-y-4">
-            <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
-                <div className="min-w-0">
-                  <label htmlFor="order-search" className="mb-1.5 block text-sm font-medium">Search orders</label>
-                  <div className="relative">
-                    <Search size={17} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      id="order-search"
-                      type="search"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Order ID or product name"
-                      className="min-h-11 w-full rounded-lg border py-2 pr-3 pl-10 text-sm placeholder:text-muted-foreground"
-                    />
-                  </div>
+                  <Input
+                    ref={searchRef}
+                    aria-label="Search orders by ID or product name"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search orders..."
+                    className="h-auto flex-1 border-0 bg-transparent px-0 py-3 focus-visible:ring-0 [&::-webkit-search-cancel-button]:hidden"
+                  />
+
+                  {search && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Clear search"
+                      onClick={clearSearch}
+                      className="size-8 text-muted-foreground"
+                    >
+                      <X size={17} aria-hidden="true" />
+                    </Button>
+                  )}
                 </div>
-                <div>
-                  <label htmlFor="order-payment" className="mb-1.5 block text-sm font-medium">Payment method</label>
+              </div>
+
+              <div className="min-w-0 space-y-2">
+                <div className="relative flex min-h-12 items-center rounded-lg border bg-card transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10">
+                  <SlidersHorizontal
+                    size={18}
+                    strokeWidth={1.8}
+                    className="pointer-events-none absolute left-3 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+
                   <select
-                    id="order-payment"
-                    value={paymentFilter}
+                    aria-label="Filter orders by payment method"
+                    value={payment}
                     onChange={(event) => {
                       const value = event.target.value;
-                      if (value === "all" || value === "cod" || value === "simulated") {
-                        setPaymentFilter(value);
+                      if (value === "" || value === "cod" || value === "simulated") {
+                        setPayment(value);
                       }
                     }}
-                    className="min-h-11 w-full rounded-lg border px-3 text-sm"
+                    className="min-h-12 w-full cursor-pointer appearance-none rounded-lg bg-transparent py-3 pl-10 pr-10 text-sm outline-none focus-visible:outline-none"
                   >
-                    <option value="all">All methods</option>
+                    <option value="">All payment methods</option>
                     <option value="cod">Cash on delivery</option>
                     <option value="simulated">Simulated online</option>
                   </select>
+
+                  <ChevronDown
+                    size={17}
+                    className="pointer-events-none absolute right-3 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </div>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-                <p aria-live="polite" className="text-sm text-muted-foreground">
-                  Showing <span className="font-semibold text-foreground">{visibleOrders.length}</span> of {orders.length} {orders.length === 1 ? "order" : "orders"}
-                </p>
-                {(search !== "" || paymentFilter !== "all") && (
-                  <button type="button" onClick={clearFilters} className="min-h-10 rounded-md px-2 text-sm font-semibold text-primary hover:bg-accent">
-                    Clear filters
-                  </button>
-                )}
               </div>
             </div>
 
+            {hasActiveFilters && (
+              <div className="flex justify-end border-t pt-3">
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-primary hover:bg-accent"
+                >
+                  <X size={15} aria-hidden="true" />
+                  Reset filters
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p aria-live="polite" className="text-sm text-muted-foreground">
+                <span className="font-semibold text-foreground">
+                  {visibleOrders.length}
+                </span>{" "}
+                {visibleOrders.length === 1 ? "order found" : "orders found"}
+              </p>
+
+              <Link
+                href="/products"
+                className="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm font-medium text-primary transition-colors hover:bg-accent"
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                Continue shopping
+              </Link>
+            </div>
+
             {visibleOrders.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-5 py-12 text-center">
-                <Search size={32} strokeWidth={1.5} className="text-muted-foreground" aria-hidden="true" />
-                <h2 className="text-lg font-semibold">No matching orders</h2>
-                <p className="text-sm text-muted-foreground">Try a different order ID, product name or payment method.</p>
-                <button type="button" onClick={clearFilters} className="min-h-11 rounded-lg border px-4 text-sm font-semibold hover:bg-muted">
+              <div className="flex flex-col items-center gap-4 rounded-xl border bg-card px-5 py-14 text-center">
+                <div className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Search size={28} strokeWidth={1.7} aria-hidden="true" />
+                </div>
+
+                <div className="space-y-2">
+                  <h2 className="text-lg font-semibold">No orders found</h2>
+                  <p className="max-w-sm text-sm text-muted-foreground">
+                    Try a different search or payment method.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="rounded-lg border px-5 py-2.5 text-sm font-medium transition-colors hover:bg-muted"
+                >
                   Reset filters
                 </button>
               </div>
             ) : (
-              <div className="space-y-4 sm:space-y-5">
-                {visibleOrders.map((order) => <OrderCard key={order.id} order={order} />)}
+              <div className="space-y-3">
+                {visibleOrders.map((order) => (
+                  <OrderCard key={order.id} order={order} />
+                ))}
               </div>
             )}
-          </section>
+          </div>
         </>
       )}
 
-      <aside className="flex items-start gap-3 rounded-lg border bg-card px-4 py-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-        <ReceiptText size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-        <p>
-          <span className="font-semibold text-foreground">Demo order history.</span>{" "}
-          Receipts are stored on this browser (up to 100). If browser storage is unavailable, they may disappear after refresh. No real payments or shipment tracking.
-        </p>
-      </aside>
-    </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Demo receipts are stored in this browser (up to 100). No real payments
+        or shipment tracking. Receipts may disappear if browser storage is unavailable.
+      </p>
+    </section>
   );
 }
